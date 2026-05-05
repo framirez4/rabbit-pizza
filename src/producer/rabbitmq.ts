@@ -2,10 +2,14 @@ import amqp, { type Channel, type ChannelModel, type GetMessage } from "amqplib"
 
 export const ORDER_QUEUE = "PizzaOrders";
 export const DELIVERABLE_QUEUE = "Deliverable";
+export const ORDER_RETRY_QUEUE = "PizzaOrders.Retry";
+export const ORDER_PARKING_LOT_QUEUE = "PizzaOrders.ParkingLot";
+export const ORDER_RETRY_EXCHANGE = "PizzaOrders.RetryExchange";
 export const RABBITMQ_URL = process.env.RABBITMQ_URL ?? "amqp://localhost:5672";
 export const ORDER_QUEUE_MAX_PRIORITY = 10;
 export const PREMIUM_PRIORITY = ORDER_QUEUE_MAX_PRIORITY;
 export const REGULAR_PRIORITY = 0;
+export const ORDER_RETRY_DELAY_MS = Number(process.env.ORDER_RETRY_DELAY_MS ?? 5000);
 
 let connectionPromise: Promise<ChannelModel> | null = null;
 let channelPromise: Promise<Channel> | null = null;
@@ -22,12 +26,31 @@ export async function getChannel(): Promise<Channel> {
     channelPromise = (async () => {
       const connection = await getConnection();
       const channel = await connection.createChannel();
+      await channel.assertExchange(ORDER_RETRY_EXCHANGE, "direct", {
+        durable: true,
+      });
       await channel.assertQueue(ORDER_QUEUE, {
         durable: true,
         arguments: {
           "x-max-priority": ORDER_QUEUE_MAX_PRIORITY,
+          "x-dead-letter-exchange": ORDER_RETRY_EXCHANGE,
+          "x-dead-letter-routing-key": ORDER_RETRY_QUEUE,
         },
       });
+      await channel.assertQueue(ORDER_RETRY_QUEUE, {
+        durable: true,
+        arguments: {
+          "x-message-ttl": ORDER_RETRY_DELAY_MS,
+          "x-dead-letter-exchange": "",
+          "x-dead-letter-routing-key": ORDER_QUEUE,
+        },
+      });
+      await channel.bindQueue(
+        ORDER_RETRY_QUEUE,
+        ORDER_RETRY_EXCHANGE,
+        ORDER_RETRY_QUEUE,
+      );
+      await channel.assertQueue(ORDER_PARKING_LOT_QUEUE, { durable: true });
       await channel.assertQueue(DELIVERABLE_QUEUE, { durable: true });
       return channel;
     })();

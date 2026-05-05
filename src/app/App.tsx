@@ -68,10 +68,14 @@ export function App() {
 
   const queuePizza = async (pizzaId: string) => {
     setSubmittingId(pizzaId);
+    const idempotencyKey = crypto.randomUUID();
     try {
       const response = await fetch("/api/orders", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "Idempotency-Key": idempotencyKey,
+        },
         body: JSON.stringify({ pizzaId, isPremium: premiumSelected }),
       });
       const data = await response.json();

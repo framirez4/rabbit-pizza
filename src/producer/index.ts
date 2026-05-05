@@ -9,6 +9,10 @@ import {
   removeQueueMessageById,
   snapshotQueue,
 } from "./rabbitmq";
+import {
+  lookupOrClaimApiIdempotencyKey,
+  saveApiIdempotentResponse,
+} from "../shared/idempotency";
 
 const pizzas = [
   { id: "margherita", name: "Margherita" },
@@ -26,6 +30,28 @@ const server = serve({
     "/api/orders": {
       POST: async req => {
         const body = await req.json();
+        const idempotencyKey = req.headers.get("Idempotency-Key")?.trim();
+        if (!idempotencyKey) {
+          return Response.json(
+            { error: "Idempotency-Key header is required." },
+            { status: 400 },
+          );
+        }
+
+        const idempotencyLookup = lookupOrClaimApiIdempotencyKey(idempotencyKey);
+        if (idempotencyLookup.status === "complete") {
+          return Response.json(idempotencyLookup.response);
+        }
+        if (idempotencyLookup.status === "pending") {
+          return Response.json(
+            {
+              error:
+                "This idempotency key is currently being processed. Retry shortly with the same key.",
+            },
+            { status: 409 },
+          );
+        }
+
         const pizzaId = body?.pizzaId;
         const isPremium = body?.isPremium === true;
         const selectedPizza = pizzas.find(pizza => pizza.id === pizzaId);
@@ -49,12 +75,16 @@ const server = serve({
         channel.sendToQueue(ORDER_QUEUE, Buffer.from(JSON.stringify(order)), {
           persistent: true,
           priority,
+          messageId: order.id,
         });
 
-        return Response.json({
+        const responseBody = {
           message: `${selectedPizza.name} added to ${ORDER_QUEUE}.`,
           order,
-        });
+        };
+        saveApiIdempotentResponse(idempotencyKey, responseBody);
+
+        return Response.json(responseBody);
       },
     },
     "/api/queues": {
