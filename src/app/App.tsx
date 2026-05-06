@@ -1,5 +1,5 @@
 import "./styles/index.css";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 type Pizza = {
   id: string;
@@ -153,6 +153,14 @@ export function App() {
     return `${(latencyMs / 1000).toFixed(1)}s`;
   };
 
+  const lastProcessingLatency = useMemo(() => {
+    const order = deliverableOrders.at(-1);
+    if (!order) {
+      return 0;
+    }
+    return formatProcessingLatency(order);
+  }, [deliverableOrders])
+
   return (
     <div className="app-layout">
       <aside className="metrics-frame" aria-label="Queue metrics">
@@ -164,6 +172,10 @@ export function App() {
         <div className="metric-card">
           <span className="metric-label">Consumer lag</span>
           <strong className="metric-value">{consumerLagSeconds}s</strong>
+        </div>
+        <div className="metric-card">
+          <span className="metric-label">Last processing latency</span>
+          <strong className="metric-value">{lastProcessingLatency}s</strong>
         </div>
       </aside>
 
