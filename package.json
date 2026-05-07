@@ -14,7 +14,8 @@
     "@types/amqplib": "^0.10.8",
     "amqplib": "^1.0.3",
     "react": "^19",
-    "react-dom": "^19"
+    "react-dom": "^19",
+    "zod": "^4.4.3"
   },
   "devDependencies": {
     "@types/react": "^19",
