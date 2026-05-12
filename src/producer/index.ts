@@ -13,6 +13,7 @@ import {
   lookupOrClaimApiIdempotencyKey,
   saveApiIdempotentResponse,
 } from "../shared/idempotency";
+import { pizza } from "@/protobuf/pizza";
 
 const pizzas = [
   { id: "margherita", name: "Margherita" },
@@ -72,7 +73,7 @@ const server = serve({
 
         const channel = await getChannel();
         const priority = isPremium ? PREMIUM_PRIORITY : REGULAR_PRIORITY;
-        channel.sendToQueue(ORDER_QUEUE, Buffer.from(JSON.stringify(order)), {
+        channel.sendToQueue(ORDER_QUEUE, Buffer.from(pizza.PizzaOrder.encode(order).finish()), {
           persistent: true,
           priority,
           messageId: order.id,
@@ -89,13 +90,8 @@ const server = serve({
     },
     "/api/queues": {
       GET: async () => {
-        const queued = await snapshotQueue<{
-          id: string;
-          pizzaName: string;
-          isPremium?: boolean;
-          requestedAt: string;
-        }>(ORDER_QUEUE);
-        const oldestRequestedAt = queued.reduce<string | null>((oldest, order) => {
+        const queued = await snapshotQueue<pizza.PizzaOrder, typeof pizza.PizzaOrder>(ORDER_QUEUE, pizza.PizzaOrder);
+          const oldestRequestedAt = queued.reduce<string | null>((oldest, order) => {
           if (!oldest) {
             return order.requestedAt;
           }
@@ -110,14 +106,7 @@ const server = serve({
             )
           : 0;
 
-        const deliverable = await snapshotQueue<{
-          id: string;
-          pizzaName: string;
-          isPremium?: boolean;
-          requestedAt: string;
-          cookedAt: string;
-          status: "deliverable";
-        }>(DELIVERABLE_QUEUE);
+        const deliverable = await snapshotQueue<pizza.ProcessedOrder, typeof pizza.ProcessedOrder>(DELIVERABLE_QUEUE, pizza.ProcessedOrder);
 
         return Response.json({
           queued,
@@ -131,6 +120,7 @@ const server = serve({
         const removed = await removeQueueMessageById(
           DELIVERABLE_QUEUE,
           req.params.id,
+          pizza.ProcessedOrder
         );
 
         if (!removed) {

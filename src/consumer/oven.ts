@@ -1,3 +1,4 @@
+import { pizza } from "@/protobuf/pizza";
 import {
   DELIVERABLE_QUEUE,
   getChannel,
@@ -32,13 +33,7 @@ async function startOven() {
     }
 
     // Parse order
-    const parsedOrder = PizzaOrder.safeParse(JSON.parse(message.content.toString()));
-    if (!parsedOrder.success) {
-      console.error(`Invalid order: ${parsedOrder.error}`);
-      channel.ack(message);
-      return;
-    }
-    const order = parsedOrder.data;
+    const order = pizza.PizzaOrder.decode(message.content);
 
     // If hasOrderBeenProcessed(order.id) is true, ack and return
     if (hasOrderBeenProcessed(order.id)) {
@@ -77,7 +72,7 @@ async function startOven() {
 
       channel.sendToQueue(
         DELIVERABLE_QUEUE,
-        Buffer.from(JSON.stringify(deliverableOrder)),
+        Buffer.from(pizza.ProcessedOrder.encode(deliverableOrder).finish()),
         {
           persistent: true,
           messageId: `${order.id}:deliverable`,

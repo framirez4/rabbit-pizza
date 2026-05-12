@@ -58,7 +58,7 @@ export async function getChannel(): Promise<Channel> {
   return channelPromise;
 }
 
-export async function snapshotQueue<T>(queueName: string): Promise<T[]> {
+export async function snapshotQueue<T, S extends {decode: (input: Buffer | Uint8Array) => any}>(queueName: string, schema: S): Promise<T[]> {
   const channel = await getChannel();
   const messages: { body: T; message: GetMessage }[] = [];
 
@@ -67,11 +67,11 @@ export async function snapshotQueue<T>(queueName: string): Promise<T[]> {
     if (!message) {
       break;
     }
-
+    
     messages.push({
-      body: JSON.parse(message.content.toString()) as T,
+      body: schema.decode(message.content) as T,
       message,
-    });
+    }); 
   }
 
   for (const item of messages) {
@@ -81,9 +81,10 @@ export async function snapshotQueue<T>(queueName: string): Promise<T[]> {
   return messages.map(item => item.body);
 }
 
-export async function removeQueueMessageById(
+export async function removeQueueMessageById<T>(
   queueName: string,
   messageId: string,
+  schema: T & { decode: (input: Buffer | Uint8Array) => any },
 ): Promise<boolean> {
   const channel = await getChannel();
   const keptMessages: { content: Buffer; properties: GetMessage["properties"] }[] =
@@ -96,7 +97,7 @@ export async function removeQueueMessageById(
       break;
     }
 
-    const parsed = JSON.parse(message.content.toString()) as { id?: string };
+    const parsed = schema.decode(message.content);
     if (!removed && parsed.id === messageId) {
       removed = true;
       channel.ack(message);

@@ -5,21 +5,25 @@
   "type": "module",
   "scripts": {
     "dev": "bun --hot src/producer/index.ts",
-    "oven": "bun --watch src/consumer/oven.ts",
+    "oven": "COOKING_TIME_MS=10000 bun --watch src/consumer/oven.ts",
     "build": "bun build ./src/producer/index.html --outdir=dist --sourcemap --target=browser --minify --define:process.env.NODE_ENV='\"production\"' --env='BUN_PUBLIC_*'",
     "start": "NODE_ENV=production bun src/producer/index.ts",
-    "rabbitmq": "docker run -it --rm --name rabbitmq -p 5672:5672 -p 15672:15672 rabbitmq:4-management"
+    "rabbitmq": "docker run -it --rm --name rabbitmq -p 5672:5672 -p 15672:15672 rabbitmq:4-management",
+    "protobuf": "pbjs -t static-module -w esm -o src/protobuf/pizza.js --dts src/protobuf/pizza.proto",
+    "protobuf:check": "bunx pbjs -t json src/protobuf/pizza.proto"
   },
   "dependencies": {
     "@types/amqplib": "^0.10.8",
     "amqplib": "^1.0.3",
+    "protobufjs": "^8.2.0",
     "react": "^19",
     "react-dom": "^19",
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@types/bun": "latest",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "@types/bun": "latest"
+    "protobufjs-cli": "^2.2.0"
   }
 }

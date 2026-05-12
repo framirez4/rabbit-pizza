@@ -66,6 +66,11 @@ The oven worker implements the **Competing Consumers** pattern. Multiple instanc
 - Failed processing attempts are retried until a maximum retry limit is reached.
 - After exceeding the retry limit, the message is moved to a dead-letter queue (or "parking lot") for manual inspection.
 
+## Schema evolution
+
+- Protobuf or JSON schema are used to define the structure of the order messages. This allows for backward and forward compatibility as the application evolves.
+- The API and worker can handle changes to the message schema without breaking existing functionality, ensuring smooth updates and feature additions.
+
 ## Idempotency
 
 - The API generates an idempotency key for each order request. If the same request is received again (e.g., due to a network retry), the API checks if the order has already been processed and avoids re-queuing it.
@@ -78,3 +83,10 @@ The React frontend provides basic metrics:
 - **PizzaOrders depth**: The current number of orders waiting in the queue.
 - **Consumer lag**: The age of the oldest unprocessed order in the queue.
 - **Processing latency**: The time elapsed from when an order is queued until it is completed by the worker.
+
+## Next steps
+
+- Retry policies with exponential backoff and jittering
+- Better idempotency
+- Better monitoring with tools like Grafana (Throughput metrics, error rates, P95 latency...)
+- Deploy app to production with AWS tools

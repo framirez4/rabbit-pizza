@@ -1,0 +1,22 @@
+syntax = "proto3";
+
+package pizza;
+
+// Order message sent from producer to consumer via RabbitMQ
+message PizzaOrder {
+  string id = 1;
+  string pizza_id = 2;
+  string pizza_name = 3;
+  bool is_premium = 4;
+  string requested_at = 5;
+}
+
+message ProcessedOrder {
+  string id = 1;
+  string pizza_id = 2;
+  string pizza_name = 3;
+  bool is_premium = 4;
+  string requested_at = 5;
+  string cooked_at = 6;
+  string status = 7; // e.g., "cooked", "failed"
+}
